@@ -10,6 +10,8 @@ few narrow writes that each say what they change.
   `HubSpotCompany`, `HubSpotOwner`, `HubSpotDeal`, `HubSpotTicket`, and `HubSpotActivity` with
   one child per kind (`HubSpotCall`, `HubSpotEmail`, `HubSpotMeeting`, `HubSpotNote`,
   `HubSpotTask`). Nothing is mirrored: a Cypher query that traverses to one fetches it.
+  A contact is identified by its HubSpot record ID, so a phone-only contact appears in its
+  owner's and deal's lists. An email, when present, links the same record to its Person.
 - **The business vocabulary.** `HubSpotDeal` is an `Opportunity`, `HubSpotCompany` a
   `CrmAccount` and `HubSpotContact` an `AccountContact` of
   [realm-business-vocabulary](https://github.com/embabel-worlds/realm-business-vocabulary),
@@ -121,4 +123,4 @@ environment it needs.
 ## Not in this realm
 
 Marketing emails, forms, CMS, files, property metadata, webhooks, and any write beyond the
-five above. Contacts without an email address are also skipped.
+five above.

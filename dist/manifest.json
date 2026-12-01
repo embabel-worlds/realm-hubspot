@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-11-17T17:48:42.734Z",
+  "generatedAt": "2026-12-01T10:57:22.522Z",
   "entries": [
     {
       "namespace": "company",
@@ -106,7 +106,7 @@
     {
       "namespace": "contact",
       "name": "fullName",
-      "description": "Best display name from first/last, falling back to the email.",
+      "description": "Best display name from first/last, falling back to email or HubSpot record ID.",
       "inputSchema": {
         "type": "object",
         "properties": {}

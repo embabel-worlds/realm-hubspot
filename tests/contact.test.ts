@@ -17,15 +17,16 @@ const daysAgo = (n: number) => new Date(NOW - n * 86_400_000).toISOString();
 function contact(fields: Partial<HubSpotContact>, hubspot: Record<string, (args: any) => any> = {}) {
   return entityForTest(
     HubSpotContact,
-    { email: "dana@example.com", ...fields },
+    { hs_object_id: "501", email: "dana@example.com", ...fields },
     mockGateway<GenericGatewayContext>({ hubspot }),
   );
 }
 
 describe("HubSpotContact pure verbs", () => {
-  it("fullName from first/last, falling back to email", () => {
+  it("fullName from first/last, falling back to email or record id", () => {
     expect(contact({ firstname: "Dana", lastname: "Grey" }).fullName()).toBe("Dana Grey");
     expect(contact({}).fullName()).toBe("dana@example.com");
+    expect(contact({ email: undefined }).fullName()).toBe("501");
   });
 
   it("daysSinceContacted / isStale / needsFollowUp from notes_last_contacted", () => {
@@ -42,9 +43,9 @@ describe("HubSpotContact effectful verbs", () => {
     const objectsGet = vi.fn(async () => ({ id: "501" }));
     const notesCreate = vi.fn(async () => ({ id: "note-1" }));
     const notesAssociate = vi.fn(async () => ({}));
-    await contact({}, { objectsGet, notesCreate, notesAssociate }).logNote("Followed up re: renewal", NOW);
+    await contact({ email: undefined }, { objectsGet, notesCreate, notesAssociate }).logNote("Followed up re: renewal", NOW);
 
-    expect(objectsGet).toHaveBeenCalledWith({ objectType: "contacts", objectId: "dana@example.com", idProperty: "email" });
+    expect(objectsGet).toHaveBeenCalledWith({ objectType: "contacts", objectId: "501" });
     expect(notesCreate).toHaveBeenCalledWith(expect.objectContaining({
       properties: expect.objectContaining({ hs_note_body: "Followed up re: renewal" }),
     }));
@@ -58,6 +59,7 @@ describe("HubSpotContact effectful verbs", () => {
     await contact({}, { objectsGet, tasksCreate, tasksAssociate })
       .createFollowUpTask("Call Dana", "2026-07-01T09:00:00Z");
 
+    expect(objectsGet).toHaveBeenCalledWith({ objectType: "contacts", objectId: "501" });
     expect(tasksCreate).toHaveBeenCalledWith(expect.objectContaining({
       properties: expect.objectContaining({ hs_task_subject: "Call Dana", hs_task_body: "Call Dana", hs_timestamp: "2026-07-01T09:00:00Z" }),
     }));

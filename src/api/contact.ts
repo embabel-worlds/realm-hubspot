@@ -12,18 +12,13 @@ export interface HubSpotObject {
  * The `gateway.hubspot` ops the verbs call, typed (the pack types the slice it
  * uses). Names are the OpenAPI operationIds.
  *
- * Addressing: a materialized `HubSpotContact` is keyed by `email`, but an
- * association needs the numeric object id, so the note/task verbs resolve it
- * once via `objectsGet` with `idProperty: "email"`. The realm declares no
- * operation that updates a contact, so no verb here does.
+ * Before creating a note or task, the verbs check that the contact still exists.
  */
 interface HubSpotGateway {
   hubspot: {
     objectsGet(args: {
       objectType: string;
       objectId: string;
-      idProperty?: string;
-      properties?: string[];
     }): Promise<HubSpotObject>;
     notesCreate(args: { properties: Record<string, string> }): Promise<HubSpotObject>;
     tasksCreate(args: { properties: Record<string, string> }): Promise<HubSpotObject>;
@@ -38,7 +33,7 @@ const DAY_MS = 86_400_000;
 
 /**
  * A HubSpot CRM contact materialized on demand by virtual cypher (see
- * `types/hubspot.yml` + `producers/hubspot.yml`) — keyed by `email`. The read
+ * `types/hubspot.yml` + `producers/hubspot.yml`) — keyed by `hs_object_id`. The read
  * brings it in transiently and rolls back; a verb acts on the live source.
  *
  *  - **pure** verbs compute over the node's own scalar fields (name, contact
@@ -47,8 +42,8 @@ const DAY_MS = 86_400_000;
  *    they resolve the numeric id once, create the object, and associate it.
  */
 export class HubSpotContact extends Entity {
-  // `id` (the identity key) is inherited from Entity and equals the email.
-  email!: string;
+  hs_object_id!: string;
+  email?: string;
   firstname?: string;
   lastname?: string;
   jobtitle?: string;
@@ -63,10 +58,10 @@ export class HubSpotContact extends Entity {
 
   // ── pure verbs: compute over node state, no I/O ──
 
-  /** Best display name from first/last, falling back to the email. */
+  /** Best display name from first/last, falling back to email or HubSpot record ID. */
   fullName(): string {
     const name = [this.firstname, this.lastname].filter(Boolean).join(" ").trim();
-    return name || this.email;
+    return name || this.email || this.hs_object_id;
   }
 
   /** Days since the contact was last contacted (any logged channel), or null if never. */
@@ -88,10 +83,9 @@ export class HubSpotContact extends Entity {
 
   // ── effectful verbs: log notes and tasks through gateway.hubspot (the source) ──
 
-  /** Resolve the numeric HubSpot object id from this contact's email. */
   private async resolveId(): Promise<string> {
-    const found = await this.api.hubspot.objectsGet({ objectType: "contacts", objectId: this.email, idProperty: "email" });
-    if (!found?.id) throw new Error(`cannot resolve HubSpot contact id for email: ${this.email}`);
+    const found = await this.api.hubspot.objectsGet({ objectType: "contacts", objectId: this.hs_object_id });
+    if (!found?.id) throw new Error(`cannot resolve HubSpot contact: ${this.hs_object_id}`);
     return found.id;
   }
 

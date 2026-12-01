@@ -63,16 +63,12 @@
         recordKeyField: ticketKey, producer: contactsByTicket,
         description: "the contacts associated with this ticket, such as who raised it" }
   properties:
-    # shortcut: email is the identity, so a contact with no email is skipped on every door (the spec skips a
-    # record missing its identity); key on hs_object_id with `hub: Person` kept on email once a portal has such contacts.
+    hs_object_id:
+      description: "HubSpot record ID — identifies the contact across reads, with or without an email."
+      metadata: { identity: "true" }
     email:
-      description: "Primary email — identity of the contact and the id-match key to Person."
-      metadata:
-        identity: "true"
-        # Opt IN to canonicalization onto the Person spine by email. The Person hub matches the
-        # person's FULL email set, so any one of the person's addresses resolves to the one Person.
-        hub: Person
-    hs_object_id: "HubSpot object id of the contact — the key its deals, tickets and activities are found by."
+      description: "Primary email, when present — links the contact to its Person."
+      metadata: { hub: Person }
     dealKey: "Echo of the deal id this contact was fetched under (deal door only)."
     ticketKey: "Echo of the ticket id this contact was fetched under (ticket door only)."
     firstname: "Given name. HubSpot stores names as firstname/lastname — there is NO single `name` field; build a display name as `firstname + ' ' + lastname`."

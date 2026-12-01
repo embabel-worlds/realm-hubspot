@@ -6,7 +6,7 @@ const DAY_MS = 86_400_000;
 // ─── The type ───────────────────────────────────────────────────────────────
 /**
  * A HubSpot CRM contact materialized on demand by virtual cypher (see
- * `types/hubspot.yml` + `producers/hubspot.yml`) — keyed by `email`. The read
+ * `types/hubspot.yml` + `producers/hubspot.yml`) — keyed by `hs_object_id`. The read
  * brings it in transiently and rolls back; a verb acts on the live source.
  *
  *  - **pure** verbs compute over the node's own scalar fields (name, contact
@@ -15,7 +15,7 @@ const DAY_MS = 86_400_000;
  *    they resolve the numeric id once, create the object, and associate it.
  */
 class HubSpotContact extends runtime_types_1.Entity {
-    // `id` (the identity key) is inherited from Entity and equals the email.
+    hs_object_id;
     email;
     firstname;
     lastname;
@@ -28,10 +28,10 @@ class HubSpotContact extends runtime_types_1.Entity {
         return this.gateway;
     }
     // ── pure verbs: compute over node state, no I/O ──
-    /** Best display name from first/last, falling back to the email. */
+    /** Best display name from first/last, falling back to email or HubSpot record ID. */
     fullName() {
         const name = [this.firstname, this.lastname].filter(Boolean).join(" ").trim();
-        return name || this.email;
+        return name || this.email || this.hs_object_id;
     }
     /** Days since the contact was last contacted (any logged channel), or null if never. */
     daysSinceContacted(now = Date.now()) {
@@ -49,11 +49,10 @@ class HubSpotContact extends runtime_types_1.Entity {
         return this.isStale(days, now);
     }
     // ── effectful verbs: log notes and tasks through gateway.hubspot (the source) ──
-    /** Resolve the numeric HubSpot object id from this contact's email. */
     async resolveId() {
-        const found = await this.api.hubspot.objectsGet({ objectType: "contacts", objectId: this.email, idProperty: "email" });
+        const found = await this.api.hubspot.objectsGet({ objectType: "contacts", objectId: this.hs_object_id });
         if (!found?.id)
-            throw new Error(`cannot resolve HubSpot contact id for email: ${this.email}`);
+            throw new Error(`cannot resolve HubSpot contact: ${this.hs_object_id}`);
         return found.id;
     }
     /** Log a note against the contact, associated to it. */
