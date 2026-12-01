@@ -273,9 +273,9 @@
 
 # ACTIVITIES. HubSpot keeps calls, emails, meetings, notes and tasks as five object types with
 # their own properties and search endpoints, so each is its own type here. They share the parent
-# HubSpotActivity, so a question about "activity" of any kind is one pattern:
+# HubSpotActivity, so one pattern reads activity of any kind. Replace '12345' with the contact's HubSpot record ID:
 #
-#   MATCH (c:HubSpotContact {email:'…'})-[:HAS_ACTIVITY]->(a:HubSpotActivity)
+#   MATCH (c:HubSpotContact {hs_object_id:'12345'})-[:HAS_ACTIVITY]->(a:HubSpotActivity)
 #   RETURN labels(a), a.hs_timestamp ORDER BY a.hs_timestamp DESC
 #
 # A specific kind is the child label: `-[:HAS_ACTIVITY]->(e:HubSpotEmail)`. The doors by contact,

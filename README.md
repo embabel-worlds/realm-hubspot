@@ -4,6 +4,12 @@ HubSpot CRM for an Embabel World: contacts, companies, deals, tickets and activi
 emails, meetings, notes, tasks), read live through a curated, vendored OpenAPI spec, plus a
 few narrow writes that each say what they change.
 
+## Unreleased / breaking
+
+`HubSpotContact` now uses the HubSpot record ID (`hs_object_id`) as its identity instead of
+its email. If your scripts saved email addresses as contact IDs, switch to HubSpot record
+IDs. Use `email` for email addresses and for matching a contact to its Person.
+
 ## What it gives the agent
 
 - **Virtual types** (`types/hubspot.yml`, producers in `producers/hubspot.yml`): `HubSpotContact`,
