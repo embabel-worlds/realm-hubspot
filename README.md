@@ -58,13 +58,13 @@ filters and classifies it, and that the spec declares no route around each rule.
    ```
    crm.objects.contacts.read   crm.objects.companies.read   crm.objects.owners.read
    crm.objects.deals.read      crm.objects.deals.write      crm.objects.tickets.read
-   crm.objects.calls.read      crm.objects.emails.read      crm.objects.meetings.read
-   crm.objects.notes.read      crm.objects.tasks.read       crm.objects.contacts.write
+   crm.objects.contacts.write
    ```
 
-   HubSpot defines no notes or tasks write scope: it authorises creating one by the write scope of
-   the record it belongs to, which is why `crm.objects.contacts.write` is there. The realm
-   declares no operation that changes a contact.
+   A Service Key cannot be given scopes for emails, calls, meetings, notes or tasks: the scope
+   picker offers none. HubSpot reads and writes them under the scopes of the records they belong
+   to, which is why `crm.objects.contacts.write` is there: it lets the realm create a note or
+   task on a contact. The realm declares no operation that changes a contact.
 3. Set the key as `HUBSPOT_SERVICE_KEY` on the realm's settings (`keys.yml`). The host checks
    it with `ownersList`.
 
