@@ -31,6 +31,7 @@ describe("HubSpotContact pure verbs", () => {
 
   it("daysSinceContacted / isStale / needsFollowUp from notes_last_contacted", () => {
     expect(contact({ notes_last_contacted: daysAgo(40) }).daysSinceContacted(NOW)).toBe(40);
+    expect(contact({}).daysSinceContacted(NOW)).toBeNull();
     expect(contact({ notes_last_contacted: daysAgo(40) }).isStale(30, NOW)).toBe(true);
     expect(contact({ notes_last_contacted: daysAgo(5) }).isStale(30, NOW)).toBe(false);
     expect(contact({}).isStale(30, NOW)).toBe(true);              // never contacted

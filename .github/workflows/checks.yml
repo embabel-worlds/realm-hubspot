@@ -23,4 +23,7 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm run typecheck
       - run: npm test
+      - name: Move committed dist aside for a clean build
+        run: mv dist "$RUNNER_TEMP/dist-before-build"
       - run: npm run build
+      - run: npm run check:dist

@@ -33,4 +33,18 @@ describe("dist/manifest.json", () => {
     }).map((e: Json) => `${e.namespace}.${e.className ?? ""}.${e.name}`);
     expect(unresolved).toEqual([]);
   });
+
+  it("advertises the nullable and string-map outputs of contact verbs", async () => {
+    const { createRequire } = await builtin("node:module");
+    const require = createRequire(import.meta.url);
+    const manifest: Json = require("../dist/manifest.json");
+    const contactOutput = (name: string) => manifest.entries.find(
+      (entry: Json) => entry.className === "HubSpotContact" && entry.name === name,
+    ).outputSchema;
+
+    expect(contactOutput("daysSinceContacted").type).toEqual(["number", "null"]);
+    for (const name of ["logNote", "createFollowUpTask"]) {
+      expect(contactOutput(name).properties.properties.additionalProperties).toEqual({ type: "string" });
+    }
+  });
 });
