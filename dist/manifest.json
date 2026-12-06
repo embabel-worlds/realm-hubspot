@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-01T10:57:22.522Z",
+  "generatedAt": "2026-12-06T02:44:06.603Z",
   "entries": [
     {
       "namespace": "company",
@@ -83,7 +83,10 @@
           },
           "properties": {
             "type": "object",
-            "properties": {}
+            "properties": {},
+            "additionalProperties": {
+              "type": "string"
+            }
           }
         }
       },
@@ -98,7 +101,10 @@
         "type": "number"
       },
       "outputSchema": {
-        "type": "number"
+        "type": [
+          "number",
+          "null"
+        ]
       },
       "onType": "HubSpotContact",
       "className": "HubSpotContact"
@@ -145,7 +151,10 @@
           },
           "properties": {
             "type": "object",
-            "properties": {}
+            "properties": {},
+            "additionalProperties": {
+              "type": "string"
+            }
           }
         }
       },
