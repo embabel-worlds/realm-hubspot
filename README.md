@@ -119,7 +119,9 @@ npm ci
 npm run typecheck && npm test && npm run build   # build writes dist/, which is committed
 ```
 
-`@embabel/runtime-types` resolves from a sibling `me` checkout (`../../me/tooling/runtime-types`).
+`@embabel/runtime-types` installs from the `v0.0.1` tag of
+[embabel-worlds/runtime-types](https://github.com/embabel-worlds/runtime-types). Pull requests
+and pushes to `main` run these four steps (`.github/workflows/checks.yml`).
 
 `sh tests/verify.sh` checks the realm against a live portal and a running Me, read-only: the
 stalled, slipping, gone-quiet, past-due and open-ticket sets through the producers must equal
