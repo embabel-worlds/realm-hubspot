@@ -8,25 +8,55 @@ import base64, collections, datetime, json, os, re, sys, urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BASE = os.environ.get('EMBABEL', 'http://localhost:8042').rstrip('/')
-HS = os.environ.get('HUBSPOT_TOKEN') or sys.exit('HUBSPOT_TOKEN is required: L0 reads HubSpot directly')
+HS = os.environ.get('HUBSPOT_TOKEN')
 MCP_TOKEN = os.environ.get('EMBABEL_MCP_TOKEN')
-if '--writes' in sys.argv[1:]:
-    sys.exit('--writes: not implemented yet')  # TODO: the write leg, against a disposable portal only
-TODAY = os.environ.get('TODAY') or datetime.date.today().isoformat()
-def days_before(n): return (datetime.date.fromisoformat(TODAY) - datetime.timedelta(days=n)).isoformat()
-STALL_CUT, QUIET_CUT = days_before(45), days_before(30)
-print(f'TODAY {TODAY}  stalled <= {STALL_CUT}  quiet <= {QUIET_CUT}  against {BASE}')
+if sys.argv[1:] not in ([], ['--writes']):
+    sys.exit('usage: verify.py [--writes]')
 
 def me_auth():
     if os.environ.get('EMBABEL_TOKEN'): return 'Bearer ' + os.environ['EMBABEL_TOKEN']
     if os.environ.get('EMBABEL_AUTH'): return 'Basic ' + base64.b64encode(os.environ['EMBABEL_AUTH'].encode()).decode()
     sys.exit('set EMBABEL_AUTH=user:pass or EMBABEL_TOKEN=...')
 
+# A redirect could pass either bearer token to another host.
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args):
+        return None
+
+open_url = urllib.request.build_opener(NoRedirect).open if '--writes' in sys.argv[1:] else urllib.request.urlopen
+
 def http(url, body=None, headers=None, method=None):
     req = urllib.request.Request(url, data=None if body is None else json.dumps(body).encode(), method=method,
                                  headers={'Content-Type': 'application/json', **(headers or {})})
-    with urllib.request.urlopen(req, timeout=600) as r: return r.read().decode(), r.headers
+    with open_url(req, timeout=600) as r: return r.read().decode(), r.headers
 
+def mcp(tool, args):
+    if not MCP_TOKEN: sys.exit('set EMBABEL_MCP_TOKEN: L2 reads the served surface over MCP')
+    h = {'Authorization': 'Bearer ' + MCP_TOKEN, 'Accept': 'application/json, text/event-stream'}
+    def post(body, sid=None):
+        raw, hd = http(BASE + '/mcp', body, {**h, **({'Mcp-Session-Id': sid} if sid else {})})
+        data = [l[5:].strip() for l in raw.splitlines() if l.startswith('data:')] or [raw]
+        return hd.get('Mcp-Session-Id'), (json.loads(data[-1]) if data[-1] else None)
+    sid, _ = post({'jsonrpc': '2.0', 'id': 1, 'method': 'initialize', 'params': {'protocolVersion': '2025-03-26', 'capabilities': {}, 'clientInfo': {'name': 'realm-hubspot-verify', 'version': '1'}}})
+    post({'jsonrpc': '2.0', 'method': 'notifications/initialized'}, sid)
+    _, res = post({'jsonrpc': '2.0', 'id': 2, 'method': 'tools/call', 'params': {'name': tool, 'arguments': args}}, sid)
+    if not res or 'error' in res or 'result' not in res:
+        sys.exit(f'{tool}: MCP call failed')
+    return ''.join(c.get('text', '') for c in res['result'].get('content') or [])
+
+def served_spec():
+    file = json.loads(mcp('realm_read', {'realm': 'hubspot', 'path': 'apis/hubspot-crm.json'}))
+    return json.loads(file['content'])
+
+if '--writes' in sys.argv[1:]:
+    from verify_writes import verify_writes
+    sys.exit(verify_writes(BASE, HS, http, mcp, served_spec))
+
+if not HS: sys.exit('HUBSPOT_TOKEN is required: L0 reads HubSpot directly')
+TODAY = os.environ.get('TODAY') or datetime.date.today().isoformat()
+def days_before(n): return (datetime.date.fromisoformat(TODAY) - datetime.timedelta(days=n)).isoformat()
+STALL_CUT, QUIET_CUT = days_before(45), days_before(30)
+print(f'TODAY {TODAY}  stalled <= {STALL_CUT}  quiet <= {QUIET_CUT}  against {BASE}')
 fails = []
 def check(cond, label, detail=''):
     print(('ok   ' if cond else 'FAIL ') + label + (f'  [{detail}]' if detail and not cond else ''), flush=True)
@@ -97,18 +127,6 @@ for name in L0:
           f'L0 {sizes(L0[name])}; differing keys {sorted(k for k in set(L0[name]) | set(L1[name]) if L0[name].get(k) != L1[name].get(k))[:5]}')
 
 # ---- L2: the write surface, as Me serves it.
-def mcp(tool, args):
-    if not MCP_TOKEN: sys.exit('set EMBABEL_MCP_TOKEN: L2 reads the served surface over MCP')
-    h = {'Authorization': 'Bearer ' + MCP_TOKEN, 'Accept': 'application/json, text/event-stream'}
-    def post(body, sid=None):
-        raw, hd = http(BASE + '/mcp', body, {**h, **({'Mcp-Session-Id': sid} if sid else {})})
-        data = [l[5:].strip() for l in raw.splitlines() if l.startswith('data:')] or [raw]
-        return hd.get('Mcp-Session-Id'), (json.loads(data[-1]) if data[-1] else None)
-    sid, _ = post({'jsonrpc': '2.0', 'id': 1, 'method': 'initialize', 'params': {'protocolVersion': '2025-03-26', 'capabilities': {}, 'clientInfo': {'name': 'realm-hubspot-verify', 'version': '1'}}})
-    post({'jsonrpc': '2.0', 'method': 'notifications/initialized'}, sid)
-    _, res = post({'jsonrpc': '2.0', 'id': 2, 'method': 'tools/call', 'params': {'name': tool, 'arguments': args}}, sid)
-    return ''.join(c.get('text', '') for c in (res.get('result') or {}).get('content') or [])
-
 def declared(section):   # apis/apis.yml, the realm's own list; flat enough to read without a YAML parser
     m = re.search(rf'^  {section}:\n((?:    - \S+\n)+)', open(os.path.join(ROOT, 'apis/apis.yml')).read(), re.M)
     return set(re.findall(r'- (\S+)', m.group(1))) if m else set()
@@ -117,7 +135,7 @@ ns = mcp('describe_namespace', {'namespace': 'hubspot'})
 served = set(re.findall(r'^  (\w+)\(args', ns, re.M))
 check(served == reads | writes, f'L2: served gateway.hubspot has exactly the declared {len(reads)} reads + {len(writes)} writes',
       f'extra {sorted(served - reads - writes)} missing {sorted((reads | writes) - served)}')
-spec = json.loads(json.loads(mcp('realm_read', {'realm': 'hubspot', 'path': 'apis/hubspot-crm.json'}))['content'])
+spec = served_spec()
 ops = {o['operationId']: (verb.upper(), path, o) for path, item in spec['paths'].items() for verb, o in item.items() if isinstance(o, dict) and 'operationId' in o}
 check(served <= set(ops), 'L2: every served method is an operation of the installed spec', sorted(served - set(ops)))
 check(not any(ops[m][0] == 'DELETE' for m in served if m in ops), 'L2: no served method is a DELETE')

@@ -139,6 +139,24 @@ stalled, slipping, gone-quiet, past-due and open-ticket sets through the produce
 HubSpot's own, and the served write surface must equal `apis/apis.yml`. Its header lists the
 environment it needs.
 
+### Opt-in deal write check
+
+`sh tests/verify.sh --writes` runs a separate live check, not the read-only ladder.
+Use an isolated local Me serving this checkout's spec and connected to the same **developer test
+portal** as `HUBSPOT_TOKEN`. Set `EMBABEL` to its loopback URL and provide `EMBABEL_MCP_TOKEN`.
+The direct token needs account details and deal read/write access. Supply secrets through the
+environment, not command arguments. Set `HUBSPOT_TEST_PORTAL_ID` and `HUBSPOT_TEST_DEAL_ID`
+explicitly. Reserve that disposable deal exclusively for this run: open, in the default pipeline,
+with no next step. The check compares the portal and deal through both connections before writing.
+
+The probe sets a temporary next step through `gateway.hubspot.dealUpdate`, then asks the same
+operation to set `dealstage` to `closedwon` and, separately, to set `pipeline` alongside a next
+step. Both requests must be explicitly refused, not merely leave the deal unchanged. The probe
+reads HubSpot directly before and after each call, restores changed fields (including the close
+date) and checks the result. A failure exits nonzero. If cleanup cannot be verified, compare the
+deal to the printed before state before using it again. **History, timestamps and any workflows
+triggered by a stage change cannot be undone.** Never use a production deal.
+
 ## Not in this realm
 
 Marketing emails, forms, CMS, files, property metadata, webhooks, and any write beyond the
