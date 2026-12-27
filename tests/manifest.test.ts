@@ -5,8 +5,10 @@
  */
 /// <reference types="vite/client" />
 import { describe, it, expect } from "vitest";
+import { parse } from "yaml";
 import * as handlers from "../wasm/handlers";
 import manifestText from "../dist/manifest.json?raw";
+import typesText from "../types/hubspot.yml?raw";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Json = any;
@@ -29,6 +31,15 @@ describe("dist/manifest.json", () => {
       return !reached || !(reached.prototype instanceof classes[e.className]) || reached.prototype[e.name] !== classes[e.className].prototype[e.name];
     }).map((e: Json) => `${e.namespace}.${e.name}`);
     expect(astray).toEqual([]);
+  });
+
+  // The host gives a method to the type `onType` names, so a name types/hubspot.yml lacks would lose it.
+  it("puts every method on the declared type its class is named after", () => {
+    const declared = parse(typesText).map((type: Json) => type.name);
+    for (const entry of entries) {
+      expect(entry.onType).toBe(entry.className);
+      expect(declared).toContain(entry.onType);
+    }
   });
 
   it("advertises the nullable and string-map outputs of contact verbs", () => {

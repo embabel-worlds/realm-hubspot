@@ -103,6 +103,16 @@ for (const className of listed) {
   }
 }
 
+/** Whether the manifest lists the class or one it extends, as `Contact` extends `HubSpotContact`. */
+function isListed(type) {
+  return listed.has(type.symbol.name) || checker.getBaseTypes(type).some(isListed);
+}
+for (const symbol of exported) {
+  if (symbol.flags & ts.SymbolFlags.Class && !isListed(checker.getDeclaredTypeOfSymbol(symbol))) {
+    problems.push(`${SOURCE} exports ${symbol.name}, which ${MANIFEST} lists no methods of`);
+  }
+}
+
 const others = execFileSync("git", ["ls-files", "-z", "--", "dist"], { encoding: "utf8" })
   .split("\0").filter((file) => file && file !== MANIFEST);
 if (others.length) problems.push(`dist/ should hold only its manifest in git, not:\n  ${others.join("\n  ")}`);
