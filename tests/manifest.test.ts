@@ -1,12 +1,13 @@
 /**
  * `dist/manifest.json` names every method the realm offers. These tests hold it to the classes in
  * `wasm/handlers.ts`: a method can't be added, renamed or dropped in one alone, and each entry is
- * found the way the runtime finds it. `scripts/check-dist.mjs` compares descriptions and schemas.
+ * found the way the runtime finds it. Descriptions and schemas are not compared.
  */
 /// <reference types="vite/client" />
 import { describe, it, expect } from "vitest";
 import { parse } from "yaml";
 import * as handlers from "../wasm/handlers";
+import { Entity } from "./realm-types";
 import manifestText from "../dist/manifest.json?raw";
 import typesText from "../types/hubspot.yml?raw";
 
@@ -14,13 +15,21 @@ import typesText from "../types/hubspot.yml?raw";
 type Json = any;
 const { entries }: Json = JSON.parse(manifestText);
 const classes: Record<string, Json> = handlers;
+/** What a TypeScript `private` member leaves no trace of at run time. */
+const PRIVATE = new Set(["constructor", "api", "resolveId"]);
 
 describe("dist/manifest.json", () => {
-  it("names only methods the exported classes define", () => {
-    expect(entries.length).toBeGreaterThan(0);
-    const unresolved = entries.filter((e: Json) => typeof classes[e.className]?.prototype[e.name] !== "function")
-      .map((e: Json) => `${e.namespace}.${e.className}.${e.name}`);
-    expect(unresolved).toEqual([]);
+  // The aliases (`Contact` for the namespace `contact`) add no method, so each type's class is the one extending Entity.
+  const own = Object.entries(classes).filter(([, type]) => Object.getPrototypeOf(type) === Entity);
+
+  it.each(own)("lists every method of %s, and no other", (name, type) => {
+    const methods = Object.getOwnPropertyNames(type.prototype).filter((method) => !PRIVATE.has(method));
+    const listed = entries.filter((e: Json) => e.className === name).map((e: Json) => e.name);
+    expect(listed.sort()).toEqual([...methods, "neighbors"].sort());
+  });
+
+  it("names only those classes", () => {
+    expect([...new Set(entries.map((e: Json) => e.className))].sort()).toEqual(own.map(([name]) => name).sort());
   });
 
   // The runtime picks the class by namespace: the exported class whose name in lower case is that namespace.

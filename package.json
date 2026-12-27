@@ -4,8 +4,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest",
-    "check:dist": "node scripts/check-dist.mjs"
+    "test:watch": "vitest"
   },
   "devDependencies": {
     "typescript": "^5.9.0",

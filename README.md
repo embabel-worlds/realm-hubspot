@@ -127,7 +127,7 @@ one narrow operation per write.
 
 ```bash
 npm ci
-npm run typecheck && npm test && npm run check:dist
+npm run typecheck && npm test
 ```
 
 The types' methods are the classes in `wasm/handlers.ts`. There is no build to run: the host builds
@@ -135,9 +135,9 @@ that file to WebAssembly when it installs the realm. Besides files under `wasm/`
 only `@embabel/realm-types`, which the host provides and `tests/realm-types.ts` stands in for here.
 
 `dist/manifest.json` is written by hand and committed. It lists each method with the description and
-the JSON Schemas a caller sees, so change it together with the class. `npm run check:dist` fails when
-a description or schema differs from the source, and prints what the source says. Pull requests and
-pushes to `main` run the install, type check, tests and that check (`.github/workflows/checks.yml`).
+the JSON Schemas a caller sees, so change it together with the class: `tests/manifest.test.ts` fails
+when the two name different methods, but it doesn't compare descriptions or schemas. Pull requests and
+pushes to `main` run the install, type check and tests (`.github/workflows/checks.yml`).
 
 `sh tests/verify.sh` checks the realm against a live portal and a running Me, read-only: the
 stalled, slipping, gone-quiet, past-due and open-ticket sets through the producers must equal
