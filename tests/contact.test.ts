@@ -6,9 +6,8 @@
  * by return value; effectful verbs by the `gateway.hubspot.*` ops + args.
  */
 import { describe, it, expect, vi } from "vitest";
-import { entityForTest, mockGateway } from "@embabel/runtime-types";
-import type { GenericGatewayContext } from "@embabel/runtime-types";
-import { HubSpotContact } from "../src/api/contact";
+import { HubSpotContact } from "../wasm/handlers";
+import { entityForTest } from "./realm-types";
 
 const NOW = Date.parse("2026-06-22T00:00:00Z");
 const daysAgo = (n: number) => new Date(NOW - n * 86_400_000).toISOString();
@@ -18,7 +17,7 @@ function contact(fields: Partial<HubSpotContact>, hubspot: Record<string, (args:
   return entityForTest(
     HubSpotContact,
     { hs_object_id: "501", email: "dana@example.com", ...fields },
-    mockGateway<GenericGatewayContext>({ hubspot }),
+    { hubspot },
   );
 }
 

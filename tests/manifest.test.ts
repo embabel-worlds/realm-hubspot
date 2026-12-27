@@ -1,44 +1,58 @@
 /**
- * The shipped `dist` is coherent: every method `dist/manifest.json` advertises resolves to a
- * function on what `dist/api/*.js` exports, loaded by Node's own `require` the way the host loads
- * it, so `@embabel/runtime-types` comes from the vendored `dist/node_modules` copy. A stale vendored
- * runtime (one without a method the manifest names, such as `Entity.is`) fails here.
+ * `dist/manifest.json` names every method the realm offers. These tests hold it to the classes in
+ * `wasm/handlers.ts`: a method can't be added, renamed or dropped in one alone, and each entry is
+ * found the way the runtime finds it. Descriptions and schemas are not compared.
  */
 /// <reference types="vite/client" />
 import { describe, it, expect } from "vitest";
+import { parse } from "yaml";
+import * as handlers from "../wasm/handlers";
+import { Entity } from "./realm-types";
+import manifestText from "../dist/manifest.json?raw";
+import typesText from "../types/hubspot.yml?raw";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Json = any;
-// The realm carries no @types/node; load Node builtins untyped.
-const builtin = (name: string): Promise<Json> => import(/* @vite-ignore */ name);
+const { entries }: Json = JSON.parse(manifestText);
+const classes: Record<string, Json> = handlers;
+/** What a TypeScript `private` member leaves no trace of at run time. */
+const PRIVATE = new Set(["constructor", "api", "resolveId"]);
 
 describe("dist/manifest.json", () => {
-  it("names only methods the shipped classes and modules define", async () => {
-    const { createRequire } = await builtin("node:module");
-    const { readdirSync } = await builtin("node:fs");
-    const require = createRequire(import.meta.url);
-    const dist = require.resolve("../dist/manifest.json").replace(/manifest\.json$/, "");
-    const manifest: Json = require(`${dist}manifest.json`);
+  // The aliases (`Contact` for the namespace `contact`) add no method, so each type's class is the one extending Entity.
+  const own = Object.entries(classes).filter(([, type]) => Object.getPrototypeOf(type) === Entity);
 
-    const modules: Record<string, Json> = Object.fromEntries(
-      readdirSync(`${dist}api`).filter((f: string) => f.endsWith(".js"))
-        .map((f: string) => [f.replace(/\.js$/, "").replace(/-/g, "_"), require(`${dist}api/${f}`)]),
-    );
-    expect(manifest.entries.length).toBeGreaterThan(0);
-
-    const unresolved = manifest.entries.filter((e: Json) => {
-      const mod = modules[e.namespace];
-      const target = e.className ? mod?.[e.className]?.prototype : mod;
-      return typeof target?.[e.name] !== "function";
-    }).map((e: Json) => `${e.namespace}.${e.className ?? ""}.${e.name}`);
-    expect(unresolved).toEqual([]);
+  it.each(own)("lists every method of %s, and no other", (name, type) => {
+    const methods = Object.getOwnPropertyNames(type.prototype).filter((method) => !PRIVATE.has(method));
+    const listed = entries.filter((e: Json) => e.className === name).map((e: Json) => e.name);
+    expect(listed.sort()).toEqual([...methods, "neighbors"].sort());
   });
 
-  it("advertises the nullable and string-map outputs of contact verbs", async () => {
-    const { createRequire } = await builtin("node:module");
-    const require = createRequire(import.meta.url);
-    const manifest: Json = require("../dist/manifest.json");
-    const contactOutput = (name: string) => manifest.entries.find(
+  it("names only those classes", () => {
+    expect([...new Set(entries.map((e: Json) => e.className))].sort()).toEqual(own.map(([name]) => name).sort());
+  });
+
+  // The runtime picks the class by namespace: the exported class whose name in lower case is that namespace.
+  it("gives every entry a namespace that reaches the class it names", () => {
+    const byNamespace = Object.fromEntries(Object.entries(classes).map(([name, type]) => [name.toLowerCase(), type]));
+    const astray = entries.filter((e: Json) => {
+      const reached = byNamespace[e.namespace];
+      return !reached || !(reached.prototype instanceof classes[e.className]) || reached.prototype[e.name] !== classes[e.className].prototype[e.name];
+    }).map((e: Json) => `${e.namespace}.${e.name}`);
+    expect(astray).toEqual([]);
+  });
+
+  // The host gives a method to the type `onType` names, so a name types/hubspot.yml lacks would lose it.
+  it("puts every method on the declared type its class is named after", () => {
+    const declared = parse(typesText).map((type: Json) => type.name);
+    for (const entry of entries) {
+      expect(entry.onType).toBe(entry.className);
+      expect(declared).toContain(entry.onType);
+    }
+  });
+
+  it("advertises the nullable and string-map outputs of contact verbs", () => {
+    const contactOutput = (name: string) => entries.find(
       (entry: Json) => entry.className === "HubSpotContact" && entry.name === name,
     ).outputSchema;
 

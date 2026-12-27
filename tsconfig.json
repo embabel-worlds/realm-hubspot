@@ -5,10 +5,15 @@
     "moduleResolution": "Bundler",
     "lib": ["ES2022"],
     "strict": true,
+    "noEmit": true,
     "skipLibCheck": true,
     "isolatedModules": true,
     "verbatimModuleSyntax": true,
-    "types": ["vitest/globals"]
+    // The host strips types and compiles nothing, so an enum, a namespace or a parameter
+    // property is an error here too.
+    "erasableSyntaxOnly": true,
+    "types": ["vitest/globals"],
+    "paths": { "@embabel/realm-types": ["./tests/realm-types.ts"] }
   },
-  "include": ["src/**/*.ts", "tests/**/*.ts"]
+  "include": ["wasm/**/*.ts", "tests/**/*.ts"]
 }

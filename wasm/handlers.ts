@@ -1,4 +1,7 @@
-import { Entity } from "@embabel/runtime-types";
+// The methods of this realm's types. The types themselves (identity, properties, joins) are declared
+// in types/hubspot.yml, and dist/manifest.json lists every method below with the description and the
+// schemas a caller sees: change a method here and there together.
+import { Entity } from "@embabel/realm-types";
 
 // ─── Data shapes ────────────────────────────────────────────────────────────
 
@@ -42,15 +45,15 @@ const DAY_MS = 86_400_000;
  *    they resolve the numeric id once, create the object, and associate it.
  */
 export class HubSpotContact extends Entity {
-  hs_object_id!: string;
-  email?: string;
-  firstname?: string;
-  lastname?: string;
-  jobtitle?: string;
-  company?: string;
-  hubspot_owner_id?: string;
-  notes_last_contacted?: string;
-  hs_last_sales_activity_timestamp?: string;
+  declare hs_object_id: string;
+  declare email?: string;
+  declare firstname?: string;
+  declare lastname?: string;
+  declare jobtitle?: string;
+  declare company?: string;
+  declare hubspot_owner_id?: string;
+  declare notes_last_contacted?: string;
+  declare hs_last_sales_activity_timestamp?: string;
 
   private get api(): HubSpotGateway {
     return this.gateway as unknown as HubSpotGateway;
@@ -120,3 +123,50 @@ export class HubSpotContact extends Entity {
     return task;
   }
 }
+
+/**
+ * A HubSpot CRM company materialized on demand (see `types/hubspot.yml`). Its graph
+ * identity is the HubSpot object id (`hs_object_id`), so it dedupes whether reached by
+ * domain (from an Organization) or by object id (from a contact's primary company).
+ * The realm declares no operation that updates a company, so it has no write verb.
+ */
+export class HubSpotCompany extends Entity {
+  declare hs_object_id?: string;
+  declare domain: string;
+  declare name?: string;
+  declare industry?: string;
+  declare website?: string;
+
+  /** Whether the company has a usable web domain (its link key to Organization and CustomerAccount). */
+  hasDomain(): boolean {
+    return !!this.domain && this.domain.trim().length > 0;
+  }
+}
+
+/**
+ * A HubSpot owner (CRM user/seller) materialized on demand (see
+ * `types/hubspot.yml`), keyed by the numeric owner `id`. A read-side anchor —
+ * its only verb is a pure display helper. A deal or task is assigned to an
+ * owner through `dealUpdate` or `tasksCreate` (`hubspot_owner_id`).
+ */
+export class HubSpotOwner extends Entity {
+  // `id` (the numeric owner id, identity) is inherited from Entity.
+  declare email?: string;
+  declare firstName?: string;
+  declare lastName?: string;
+
+  /** Best display name from first/last, falling back to the email or owner id. */
+  displayName(): string {
+    const name = [this.firstName, this.lastName].filter(Boolean).join(" ").trim();
+    return name || this.email || this.id;
+  }
+}
+
+// ─── Namespaces ─────────────────────────────────────────────────────────────
+// A method is called as `<namespace>.<method>`, and the runtime finds its class by the namespace: the
+// name of an exported class in lower case. dist/manifest.json calls these namespaces `contact`,
+// `company` and `owner`, so each needs a class of that name.
+
+export class Contact extends HubSpotContact {}
+export class Company extends HubSpotCompany {}
+export class Owner extends HubSpotOwner {}

@@ -4,14 +4,10 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest",
-    "build": "tsc -p tsconfig.build.json && node -e \"require('fs').writeFileSync('dist/package.json', '{\\\"type\\\":\\\"commonjs\\\"}')\" && embabel-build-manifest",
-    "manifest": "embabel-build-manifest",
-    "check:dist": "node scripts/check-dist.mjs"
+    "test:watch": "vitest"
   },
   "devDependencies": {
-    "@embabel/runtime-types": "github:embabel-worlds/runtime-types#v0.0.1",
-    "typescript": "^5.4.0",
+    "typescript": "^5.9.0",
     "vitest": "^1.6.0",
     "yaml": "^2.9.1"
   }
