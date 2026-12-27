@@ -4,6 +4,11 @@ HubSpot CRM for an Embabel World: contacts, companies, deals, tickets and activi
 emails, meetings, notes, tasks), read live through a curated, vendored OpenAPI spec, plus a
 few narrow writes that each say what they change.
 
+## 0.7.0: methods run as WebAssembly
+
+The methods of `HubSpotContact`, `HubSpotCompany` and `HubSpotOwner` are now built from
+`wasm/handlers.ts` when the realm is installed. Their names, inputs and results are unchanged.
+
 ## 0.6.1: manifest correction
 
 The shipped manifest now allows `daysSinceContacted` to return `null` for a contact
@@ -122,17 +127,17 @@ one narrow operation per write.
 
 ```bash
 npm ci
-npm run typecheck && npm test && npm run build   # build writes dist/, which is committed
+npm run typecheck && npm test && npm run check:dist
 ```
 
-`@embabel/runtime-types` installs from the `v0.0.1` tag of
-[embabel-worlds/runtime-types](https://github.com/embabel-worlds/runtime-types). Pull requests
-and pushes to `main` run the install, typecheck and tests, then rebuild from an empty
-`dist/` and run `npm run check:dist` (`.github/workflows/checks.yml`). The check compares
-the built files with the current commit, ignoring only the manifest's `generatedAt`
-timestamp. New, changed or missing generated files fail the check. To check a commit
-locally, use a clean checkout, move its `dist/` aside, run `npm ci && npm run build`,
-then `npm run check:dist`.
+The types' methods are the classes in `wasm/handlers.ts`. There is no build to run: the host builds
+that file to WebAssembly when it installs the realm. Besides files under `wasm/`, the source imports
+only `@embabel/realm-types`, which the host provides and `tests/realm-types.ts` stands in for here.
+
+`dist/manifest.json` is written by hand and committed. It lists each method with the description and
+the JSON Schemas a caller sees, so change it together with the class. `npm run check:dist` fails when
+a description or schema differs from the source, and prints what the source says. Pull requests and
+pushes to `main` run the install, type check, tests and that check (`.github/workflows/checks.yml`).
 
 `sh tests/verify.sh` checks the realm against a live portal and a running Me, read-only: the
 stalled, slipping, gone-quiet, past-due and open-ticket sets through the producers must equal

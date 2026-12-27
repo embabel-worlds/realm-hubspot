@@ -1,44 +1,38 @@
 /**
- * The shipped `dist` is coherent: every method `dist/manifest.json` advertises resolves to a
- * function on what `dist/api/*.js` exports, loaded by Node's own `require` the way the host loads
- * it, so `@embabel/runtime-types` comes from the vendored `dist/node_modules` copy. A stale vendored
- * runtime (one without a method the manifest names, such as `Entity.is`) fails here.
+ * `dist/manifest.json` names every method the realm offers. These tests hold it to the classes in
+ * `wasm/handlers.ts`: a method can't be added, renamed or dropped in one alone, and each entry is
+ * found the way the runtime finds it. `scripts/check-dist.mjs` compares descriptions and schemas.
  */
 /// <reference types="vite/client" />
 import { describe, it, expect } from "vitest";
+import * as handlers from "../wasm/handlers";
+import manifestText from "../dist/manifest.json?raw";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Json = any;
-// The realm carries no @types/node; load Node builtins untyped.
-const builtin = (name: string): Promise<Json> => import(/* @vite-ignore */ name);
+const { entries }: Json = JSON.parse(manifestText);
+const classes: Record<string, Json> = handlers;
 
 describe("dist/manifest.json", () => {
-  it("names only methods the shipped classes and modules define", async () => {
-    const { createRequire } = await builtin("node:module");
-    const { readdirSync } = await builtin("node:fs");
-    const require = createRequire(import.meta.url);
-    const dist = require.resolve("../dist/manifest.json").replace(/manifest\.json$/, "");
-    const manifest: Json = require(`${dist}manifest.json`);
-
-    const modules: Record<string, Json> = Object.fromEntries(
-      readdirSync(`${dist}api`).filter((f: string) => f.endsWith(".js"))
-        .map((f: string) => [f.replace(/\.js$/, "").replace(/-/g, "_"), require(`${dist}api/${f}`)]),
-    );
-    expect(manifest.entries.length).toBeGreaterThan(0);
-
-    const unresolved = manifest.entries.filter((e: Json) => {
-      const mod = modules[e.namespace];
-      const target = e.className ? mod?.[e.className]?.prototype : mod;
-      return typeof target?.[e.name] !== "function";
-    }).map((e: Json) => `${e.namespace}.${e.className ?? ""}.${e.name}`);
+  it("names only methods the exported classes define", () => {
+    expect(entries.length).toBeGreaterThan(0);
+    const unresolved = entries.filter((e: Json) => typeof classes[e.className]?.prototype[e.name] !== "function")
+      .map((e: Json) => `${e.namespace}.${e.className}.${e.name}`);
     expect(unresolved).toEqual([]);
   });
 
-  it("advertises the nullable and string-map outputs of contact verbs", async () => {
-    const { createRequire } = await builtin("node:module");
-    const require = createRequire(import.meta.url);
-    const manifest: Json = require("../dist/manifest.json");
-    const contactOutput = (name: string) => manifest.entries.find(
+  // The runtime picks the class by namespace: the exported class whose name in lower case is that namespace.
+  it("gives every entry a namespace that reaches the class it names", () => {
+    const byNamespace = Object.fromEntries(Object.entries(classes).map(([name, type]) => [name.toLowerCase(), type]));
+    const astray = entries.filter((e: Json) => {
+      const reached = byNamespace[e.namespace];
+      return !reached || !(reached.prototype instanceof classes[e.className]) || reached.prototype[e.name] !== classes[e.className].prototype[e.name];
+    }).map((e: Json) => `${e.namespace}.${e.name}`);
+    expect(astray).toEqual([]);
+  });
+
+  it("advertises the nullable and string-map outputs of contact verbs", () => {
+    const contactOutput = (name: string) => entries.find(
       (entry: Json) => entry.className === "HubSpotContact" && entry.name === name,
     ).outputSchema;
 

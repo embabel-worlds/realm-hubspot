@@ -1,13 +1,12 @@
 import { describe, it, expect } from "vitest";
-import { entityForTest, mockGateway } from "@embabel/runtime-types";
-import type { GenericGatewayContext } from "@embabel/runtime-types";
-import { HubSpotCompany } from "../src/api/company";
+import { HubSpotCompany } from "../wasm/handlers";
+import { entityForTest } from "./realm-types";
 
 function company(fields: Partial<HubSpotCompany>) {
   return entityForTest(
     HubSpotCompany,
     { domain: "example.com", ...fields },
-    mockGateway<GenericGatewayContext>({ hubspot: {} }),
+    { hubspot: {} },
   );
 }
 

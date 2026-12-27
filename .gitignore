@@ -1,3 +1,5 @@
 node_modules/
 .idea/
 __pycache__/
+# Built from wasm/handlers.ts when the realm is installed.
+dist/handlers.wasm*
